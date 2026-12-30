@@ -16,8 +16,8 @@ export type AiExportInput = {
   fromDate: string;
   toDate: string; // 期間の終わり（含む）
   todayKey: string;
-  targetDate: string; // 予定を作ってほしい日
-  constraints: string; // ユーザーの条件（自由記入）
+  targetDate?: string; // 予定を作ってほしい日。省略すると集計部分だけを返す（お願い文を付けない）
+  constraints?: string; // ユーザーの条件（自由記入）
 };
 
 export function buildAiExportMarkdown(input: AiExportInput): string {
@@ -63,6 +63,8 @@ export function buildAiExportMarkdown(input: AiExportInput): string {
   if (insights.reasonCounts.length) {
     L.push(`- 記録されたズレの理由: ${insights.reasonCounts.map((r) => `${r.label} ${r.count}件`).join("、")}`);
   }
+  if (!input.targetDate) return L.join("\n");
+
   L.push("");
   L.push("---");
   L.push("");
@@ -70,7 +72,7 @@ export function buildAiExportMarkdown(input: AiExportInput): string {
   L.push(`${input.targetDate} のスケジュール案を作ってください。上のデータは過去の実績の集計です。`);
   L.push("");
   L.push("## 条件");
-  L.push(input.constraints.trim() ? input.constraints.trim() : "（特になし）");
+  L.push((input.constraints ?? "").trim() ? (input.constraints ?? "").trim() : "（特になし）");
   L.push("");
   L.push("## 出力形式");
   L.push("- 1行に1タスク、`HH:MM~HH:MM タスク名` の形式だけで出力してください。");

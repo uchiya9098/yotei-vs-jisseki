@@ -53,5 +53,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"]
+  // /api/mcp は外部（Muse）からAPIキーで呼ばれるため、Supabaseのセッション処理・リダイレクトの対象から外す
+  // （認証は route.ts 内の resolveUserId で行う）。
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/mcp).*)"]
 };

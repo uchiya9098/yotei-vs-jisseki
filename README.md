@@ -314,3 +314,10 @@ SQL Editor で `supabase/migrations/007_categories_and_settings.sql` を実行�
 
 ### 確認方法
 `npx tsc --noEmit -p .` と `next build` が通ること、ゲストモードでの動作確認（一括登録・プリセット・設定保存・集計）を行っています。
+
+## Muse連携用 MCP エンドポイント（`/api/mcp`）
+- Streamable HTTP・ステートレス（Vercelのサーバーレスで動作）。認証は `Authorization: Bearer <KEY>` または `x-api-key`。
+- 環境変数（Vercel）: `MUSE_MCP_API_KEY`（16文字以上）/ `OWNER_USER_ID`（SupabaseのUser UID）/ `SUPABASE_SERVICE_ROLE_KEY`。
+- キー→user_id の解決は `src/lib/mcp/auth.ts` の `resolveUserId` に分離（将来はDBのAPIキー表の検索に差し替え）。
+- ツール: `get_weekly_log`, `list_categories`, `add_actual`, `update_actual`, `upsert_task`。service_role はRLSを通らないため、全クエリで `user_id` を絞り込んでいます。
+- `/api/mcp` は `src/middleware.ts` の matcher から除外済み。
