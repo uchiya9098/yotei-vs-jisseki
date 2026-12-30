@@ -226,7 +226,12 @@ export default function ActualTimeline({
   return (
     <section className="rounded-card border border-line bg-white p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-display text-sm font-bold text-ink/70">実績</h2>
+        <h2 className="section-title section-title-actual">
+          実績
+          {actuals.length > 0 && (
+            <span className="text-[11px] font-semibold text-ink/40">{actuals.length}件</span>
+          )}
+        </h2>
         <AiQuickActualDialog onRegister={onAddBulk} tasks={tasks} currentDate={currentDate} />
       </div>
 

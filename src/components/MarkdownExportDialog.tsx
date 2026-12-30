@@ -194,10 +194,11 @@ export default function MarkdownExportDialog({ userId }: { userId: string }) {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink/60 transition hover:bg-white hover:text-ink"
+        className="btn-tool-ghost"
+        aria-label="Markdown出力"
       >
         <FileDown size={14} />
-        Markdown出力
+        <span className="hidden sm:inline">Markdown出力</span>
       </button>
 
       {open && (

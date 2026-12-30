@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Sparkles, Send, AlertTriangle, RotateCw, X } from "lucide-react";
+import { Send, AlertTriangle, RotateCw, X } from "lucide-react";
 import type { ReflectionMessage } from "@/types/database";
 import { cn } from "@/lib/utils";
 
@@ -54,8 +54,7 @@ export default function AiCoachChat({
   return (
     <section className="flex h-[520px] flex-col rounded-card border border-line bg-white p-4">
       <div className="mb-3 flex items-center gap-2">
-        <Sparkles size={16} className="text-plan" />
-        <h2 className="font-display text-sm font-bold text-ink/70">AIコーチング</h2>
+        <h2 className="section-title">AIコーチング</h2>
       </div>
 
       <div ref={scrollerRef} className="scrollbar-thin flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1">

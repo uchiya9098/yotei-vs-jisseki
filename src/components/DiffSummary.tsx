@@ -38,7 +38,7 @@ function LogSummary({ diffs, categories }: Props) {
 
   return (
     <section className="rounded-card border border-line bg-white p-4">
-      <h2 className="mb-3 font-display text-sm font-bold text-ink/70">本日の実績</h2>
+      <h2 className="section-title section-title-actual mb-3">本日の実績</h2>
       {diffs.length === 0 ? (
         <p className="rounded-lg bg-paper px-3 py-6 text-center text-xs text-ink/40">
           実績を記録すると、ここに合計時間とカテゴリ別の内訳が出ます
@@ -85,7 +85,7 @@ function CompareSummary({ diffs }: { diffs: TaskDiff[] }) {
 
   return (
     <section className="rounded-card border border-line bg-white p-4">
-      <h2 className="mb-3 font-display text-sm font-bold text-ink/70">本日の集計</h2>
+      <h2 className="section-title mb-3">本日の集計</h2>
 
       <div className="mb-4 grid grid-cols-3 gap-2 text-center">
         <div className="rounded-lg bg-paper px-2 py-3">

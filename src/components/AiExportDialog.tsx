@@ -78,7 +78,7 @@ export default function AiExportDialog({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1 rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink/70 hover:bg-paper"
+        className="btn-tool-ghost"
       >
         <Bot size={13} /> AI用データ出力
       </button>

@@ -35,7 +35,7 @@ export default function PresetPicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button className="flex items-center gap-1 rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink/70 hover:bg-paper">
+        <button className="btn-tool-primary">
           <Zap size={13} /> よくやる行動
         </button>
       </PopoverTrigger>

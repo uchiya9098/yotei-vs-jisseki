@@ -163,7 +163,14 @@ export default function TaskList({
 
   return (
     <section className="rounded-card border border-line bg-white p-4">
-      <h2 className="mb-3 font-display text-sm font-bold text-ink/70">予定 ToDo</h2>
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <h2 className="section-title section-title-plan">予定 ToDo</h2>
+        {tasks.length > 0 && (
+          <span className="text-[11px] font-semibold text-ink/40">
+            {tasks.filter((t) => t.is_completed).length}/{tasks.length} 完了
+          </span>
+        )}
+      </div>
 
       <form onSubmit={handleSubmit} className="mb-4 space-y-2">
         <div className="flex gap-2">

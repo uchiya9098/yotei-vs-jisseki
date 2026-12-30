@@ -753,7 +753,7 @@ export default function Dashboard({ userId, userAvatar, userName }: Props) {
         {actionError && (
           <div
             role="alert"
-            className="mx-4 mt-4 flex items-center justify-between gap-2 rounded-lg border border-over/30 bg-over/5 px-3 py-2 text-xs text-over"
+            className="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-[calc(72rem-2rem)] items-center justify-between gap-2 rounded-lg border border-over/30 bg-over/5 px-3 py-2 text-xs text-over"
           >
             <span>{actionError}</span>
             <button onClick={() => setActionError(null)} aria-label="閉じる" className="opacity-60 hover:opacity-100">
@@ -764,13 +764,13 @@ export default function Dashboard({ userId, userAvatar, userName }: Props) {
 
         {/* ゲスト→ログイン移行時の同期状況バナー */}
         {syncing && (
-          <div className="mx-4 mt-4 flex items-center gap-2 rounded-lg border border-plan/30 bg-plan/5 px-3 py-2 text-xs text-plan">
+          <div className="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-[calc(72rem-2rem)] items-center gap-2 rounded-lg border border-plan/30 bg-plan/5 px-3 py-2 text-xs text-plan">
             <Cloud size={14} className="animate-pulse" />
             ローカルのデータをクラウドに同期しています...
           </div>
         )}
         {syncResult && !syncing && (
-          <div className="mx-4 mt-4 flex items-center justify-between gap-2 rounded-lg border border-plan/30 bg-plan/5 px-3 py-2 text-xs text-plan">
+          <div className="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-[calc(72rem-2rem)] items-center justify-between gap-2 rounded-lg border border-plan/30 bg-plan/5 px-3 py-2 text-xs text-plan">
             <span className="flex items-center gap-2">
               <Cloud size={14} />
               ローカルのデータをクラウドに同期しました（予定 {syncResult.tasks}件 / 実績{" "}
@@ -787,23 +787,30 @@ export default function Dashboard({ userId, userAvatar, userName }: Props) {
           </div>
         )}
 
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 pt-4">
-          <PresetPicker
-            settings={settings}
-            onAddPlan={addPresetPlan}
-            onAddActual={addPresetActual}
-            onEdit={() => setSettingsOpen(true)}
-          />
-          <BulkImportDialog categories={categories} currentDate={dateKey} tasks={tasks} onRegister={registerBulk} />
-          <IllustrationStatsDialog categories={categories} loadHistory={loadHistory} />
-          <AiExportDialog categories={categories} loadHistory={loadHistory} />
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink/70 hover:bg-paper"
+        {/* 機能ツールバー: 入力系（主操作）と振り返り・設定系（補助）を分けて並べる */}
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 pt-4">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="入力">
+            <span className="text-[11px] font-semibold text-ink/40">入力</span>
+            <PresetPicker
+              settings={settings}
+              onAddPlan={addPresetPlan}
+              onAddActual={addPresetActual}
+              onEdit={() => setSettingsOpen(true)}
+            />
+            <BulkImportDialog categories={categories} currentDate={dateKey} tasks={tasks} onRegister={registerBulk} />
+          </div>
+          <div
+            className="flex flex-wrap items-center gap-1 border-line sm:border-l sm:pl-5"
+            role="group"
+            aria-label="振り返り・設定"
           >
-            カテゴリ設定
-          </button>
+            <span className="mr-1 text-[11px] font-semibold text-ink/40">振り返り・設定</span>
+            <IllustrationStatsDialog categories={categories} loadHistory={loadHistory} />
+            <AiExportDialog categories={categories} loadHistory={loadHistory} />
+            <button type="button" onClick={() => setSettingsOpen(true)} className="btn-tool-ghost">
+              カテゴリ設定
+            </button>
+          </div>
         </div>
         <CategorySettingsDialog
           open={settingsOpen}
@@ -812,7 +819,7 @@ export default function Dashboard({ userId, userAvatar, userName }: Props) {
           onSave={saveSettings}
         />
 
-        <main className="mx-auto grid max-w-6xl grid-cols-1 gap-4 p-4 lg:grid-cols-2">
+        <main className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-4 p-4 lg:grid-cols-2">
           <div className="space-y-4">
             <TaskList
               tasks={tasks}

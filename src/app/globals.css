@@ -16,6 +16,38 @@ body {
   background-color: #3e625933;
 }
 
+@layer components {
+  /* ツールバーのボタン階層: 主操作（入力）> 通常 > 補助（出力・設定） */
+  .btn-tool {
+    @apply flex min-h-[36px] items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-semibold text-ink/70 transition hover:border-ink/20 hover:text-ink;
+  }
+  .btn-tool-primary {
+    @apply flex min-h-[36px] items-center gap-1.5 rounded-full bg-plan px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:opacity-90;
+  }
+  .btn-tool-ghost {
+    @apply flex min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-ink/50 transition hover:bg-white hover:text-ink;
+  }
+  /* セクション見出しの色軸（予定=深緑 / 実績=テラコッタ / 集計・AI=墨） */
+  .section-title {
+    @apply flex items-center gap-2 font-display text-sm font-bold text-ink;
+  }
+  .section-title::before {
+    content: "";
+    @apply h-4 w-1 shrink-0 rounded-full bg-ink/25;
+  }
+  .section-title-plan::before {
+    @apply bg-plan;
+  }
+  .section-title-actual::before {
+    @apply bg-actual;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid #3e6259;
+  outline-offset: 2px;
+}
+
 .scrollbar-thin::-webkit-scrollbar {
   width: 6px;
 }

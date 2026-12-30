@@ -105,16 +105,13 @@ export default function Header({
         )}
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1 sm:gap-2">
         {/* Markdown出力・週次サマリーはクラウド機能のため、ログイン時のみ表示 */}
         {userId && (
           <>
             <MarkdownExportDialog userId={userId} />
-            <Link
-              href="/summary"
-              className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink/60 transition hover:bg-white hover:text-ink"
-            >
-              週次・月次サマリー
+            <Link href="/summary" className="btn-tool">
+              <span className="hidden sm:inline">週次・月次</span>サマリー
             </Link>
           </>
         )}
