@@ -9,7 +9,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { ActualLog, Task } from "@/types/database";
 import { normalizeActual, normalizeTask } from "@/lib/actual-normalize";
-import { DEFAULT_SETTINGS, sanitizeSettings, getCategoryName, resolveCategoryId, type CategoryDef } from "@/lib/categories";
+import {
+  DEFAULT_SETTINGS, OTHER_CATEGORY_ID, newCategoryId, newPresetId, sanitizeSettings,
+  getCategoryName, resolveCategoryId, type CategoryDef, type PresetDef, type UserSettings
+} from "@/lib/categories";
 import { buildAiExportMarkdown } from "@/lib/ai-export";
 import { computeMinutesFromRange, formatMinutes } from "@/lib/utils";
 
@@ -61,9 +64,21 @@ export function createMcpServer(userId: string, supabase: SupabaseClient): McpSe
   const server = new McpServer({ name: "yotei-vs-jisseki", version: "1.0.0" });
 
   // ---------------- 共通ヘルパー（すべて userId で絞り込む） ----------------
-  async function loadCategories(): Promise<CategoryDef[]> {
+  async function loadSettings(): Promise<UserSettings> {
     const { data } = await supabase.from("user_settings").select("categories, presets").eq("user_id", userId).maybeSingle();
-    return (data ? sanitizeSettings(data) : DEFAULT_SETTINGS).categories;
+    return data ? sanitizeSettings(data) : DEFAULT_SETTINGS;
+  }
+  async function loadCategories(): Promise<CategoryDef[]> {
+    return (await loadSettings()).categories;
+  }
+  /** list_categories / update_categories 共通の返却形（そのまま update に渡し戻せる） */
+  function publicCategories(settings: UserSettings) {
+    return settings.categories.map((c) => ({
+      id: c.id,
+      name: c.name,
+      keywords: c.keywords,
+      presets: settings.presets.filter((p) => p.categoryId === c.id).map((p) => p.title)
+    }));
   }
 
   /** カテゴリの id または名前から id を返す。見つからなければ null */
@@ -188,12 +203,113 @@ export function createMcpServer(userId: string, supabase: SupabaseClient): McpSe
     "list_categories",
     {
       title: "カテゴリ一覧",
-      description: "登録・修正で指定できるカテゴリの id と名前を返します（category には id か名前を指定できます）。",
+      description:
+        "カテゴリの id・名前・自動判定キーワード・プリセット（よくやる行動）を返します。" +
+        "予定・実績の category には id か名前を指定できます。返却値はそのまま update_categories に渡し戻せます。",
       inputSchema: {},
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    async () =>
-      wrap(async () => ok(JSON.stringify((await loadCategories()).map((c) => ({ id: c.id, name: c.name })), null, 2)))()
+    async () => wrap(async () => ok(JSON.stringify(publicCategories(await loadSettings()), null, 2)))()
+  );
+
+  // ======================================================================
+  // 書き込み: update_categories
+  // ======================================================================
+  const categoryInput = z.strictObject({
+    id: z.string().trim().regex(/^[A-Za-z0-9_-]+$/, "id の形式が不正です").max(50).optional()
+      .describe("既存カテゴリの id（list_categories 参照）。新規カテゴリでは省略"),
+    name: z.string().trim().min(1).max(20).describe("カテゴリ名（必須・重複禁止）"),
+    keywords: z.array(z.string().trim().min(1).max(30)).max(50).optional()
+      .describe("自動判定キーワード。省略時は既存カテゴリのものを保持（新規は空）"),
+    presets: z.array(z.string().trim().min(1).max(50)).max(100).optional()
+      .describe("プリセット（よくやる行動）の名前一覧。省略時は既存カテゴリのものを保持（新規は空）")
+  });
+  const categoriesInput = z.array(categoryInput).min(1).max(50).superRefine((cats, ctx) => {
+    const names = new Set<string>();
+    const ids = new Set<string>();
+    cats.forEach((c, i) => {
+      if (names.has(c.name)) ctx.addIssue({ code: "custom", path: [i, "name"], message: `カテゴリ名「${c.name}」が重複しています` });
+      names.add(c.name);
+      if (c.id) {
+        if (ids.has(c.id)) ctx.addIssue({ code: "custom", path: [i, "id"], message: `カテゴリ id「${c.id}」が重複しています` });
+        ids.add(c.id);
+      }
+      const presetTitles = new Set<string>();
+      (c.presets ?? []).forEach((p, j) => {
+        if (presetTitles.has(p)) ctx.addIssue({ code: "custom", path: [i, "presets", j], message: `プリセット「${p}」が重複しています` });
+        presetTitles.add(p);
+      });
+    });
+    if (!ids.has(OTHER_CATEGORY_ID)) {
+      ctx.addIssue({ code: "custom", message: `「その他」（id=${OTHER_CATEGORY_ID}）は削除できません。配列に含めてください` });
+    }
+  });
+
+  server.registerTool(
+    "update_categories",
+    {
+      title: "カテゴリ設定を更新",
+      description:
+        "カテゴリ設定全体を、渡された配列で置き換えます（追加・名前変更・削除・並び替え）。" +
+        "既存カテゴリは id を付け、新規は id を省略してください。「その他」（id=other）は削除できません。" +
+        "keywords / presets を省略した既存カテゴリは現在の値を保持します。削除したカテゴリのプリセットは「その他」へ移ります。" +
+        "まず list_categories で現在値を取得し、それを編集して渡してください。",
+      inputSchema: { categories: categoriesInput },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
+    },
+    async (a) =>
+      wrap(async () => {
+        const current = await loadSettings();
+        const currentById = new Map(current.categories.map((c) => [c.id, c]));
+        for (const c of a.categories) {
+          if (c.id && !currentById.has(c.id)) {
+            return fail(`カテゴリ id「${c.id}」は存在しません。新規カテゴリは id を省略してください。`);
+          }
+        }
+
+        const usedIds = new Set(a.categories.flatMap((c) => (c.id ? [c.id] : [])));
+        const categories: CategoryDef[] = a.categories.map((c) => {
+          let id = c.id;
+          if (!id) {
+            do { id = newCategoryId(); } while (usedIds.has(id));
+            usedIds.add(id);
+          }
+          const prev = c.id ? currentById.get(c.id) : undefined;
+          return { id, name: c.name, keywords: c.keywords ?? prev?.keywords ?? [] };
+        });
+
+        // プリセット: 明示指定があればその一覧で置き換え、省略時は既存を保持。
+        // 同名・同カテゴリの既存プリセットは id を引き継ぐ。
+        const presets: PresetDef[] = [];
+        const pushPreset = (titleText: string, categoryId: string) => {
+          if (presets.some((p) => p.categoryId === categoryId && p.title === titleText)) return;
+          const prev = current.presets.find((p) => p.categoryId === categoryId && p.title === titleText);
+          presets.push({ id: prev?.id ?? newPresetId(), title: titleText, categoryId });
+        };
+        a.categories.forEach((c, i) => {
+          const categoryId = categories[i].id;
+          const titles = c.presets ?? (c.id ? current.presets.filter((p) => p.categoryId === c.id).map((p) => p.title) : []);
+          titles.forEach((t) => pushPreset(t, categoryId));
+        });
+        // 削除されたカテゴリのプリセットは消さず「その他」へ（アプリの設定画面と同じ扱い）。
+        // ただし明示指定で他カテゴリへ移した同名プリセットは二重にしない。
+        const keptIds = new Set(categories.map((c) => c.id));
+        for (const p of current.presets) {
+          if (keptIds.has(p.categoryId)) continue;
+          if (presets.some((x) => x.title === p.title)) continue;
+          pushPreset(p.title, OTHER_CATEGORY_ID);
+        }
+
+        const next = sanitizeSettings({ categories, presets });
+        const { error } = await supabase
+          .from("user_settings")
+          .upsert(
+            { user_id: userId, categories: next.categories, presets: next.presets, updated_at: new Date().toISOString() },
+            { onConflict: "user_id" }
+          );
+        if (error) return fail(`保存に失敗しました: ${error.message}`);
+        return ok(`カテゴリ設定を更新しました。\n${JSON.stringify(publicCategories(next), null, 2)}`);
+      })()
   );
 
   // ======================================================================
