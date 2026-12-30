@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "予定 vs 実績 | AIコーチング",
-  description: "予定と実績のギャップを可視化し、AIコーチングで行動改善につなげるアプリ",
+  title: "予定 vs 実績",
+  description: "予定と実績のギャップを可視化するアプリ",
   manifest: "/manifest.json"
 };
 

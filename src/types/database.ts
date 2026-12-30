@@ -31,22 +31,6 @@ export type ActualLog = {
   updated_at: string;
 };
 
-export type ReflectionMessage = {
-  role: "user" | "model";
-  content: string;
-  created_at: string;
-};
-
-export type AiReflection = {
-  id: string;
-  user_id: string;
-  date: string;
-  messages: ReflectionMessage[];
-  summary_analysis: string | null;
-  created_at: string;
-  updated_at: string;
-};
-
 // task / actual_log をペアにして差分表示するためのビューモデル
 export type TaskDiff = {
   task: Task | null; // null = 予定に紐づかない実績
@@ -74,12 +58,3 @@ export type WeeklyTodo = {
   updated_at: string;
 };
 
-export type AiPeriodSummary = {
-  id: string;
-  user_id: string;
-  period_type: PeriodMode;
-  period_start: string; // YYYY-MM-DD
-  period_end: string;
-  summary: string;
-  created_at: string;
-};

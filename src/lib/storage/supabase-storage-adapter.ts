@@ -3,7 +3,7 @@
 import { normalizeActual, normalizeTask } from "@/lib/actual-normalize";
 import { sanitizeSettings, type UserSettings } from "@/lib/categories";
 import { createClient } from "@/lib/supabase/client";
-import type { ActualLog, ReflectionMessage, Task } from "@/types/database";
+import type { ActualLog, Task } from "@/types/database";
 import type { NewActualInput, NewTaskInput, NewWeeklyTodoInput, StorageAdapter } from "./types";
 
 // これまでDashboard.tsx等に直書きしていたSupabase呼び出しを、
@@ -213,48 +213,6 @@ export function createSupabaseStorageAdapter(userId: string): StorageAdapter {
       return true;
     },
 
-    // ---------------- AI振り返り ----------------
-    async getReflection(date) {
-      const { data, error } = await supabase
-        .from("ai_reflections")
-        .select("*")
-        .eq("user_id", userId)
-        .eq("date", date)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (error) {
-        console.error("AI振り返りの取得に失敗しました:", error);
-        return null;
-      }
-      return data ?? null;
-    },
-    async saveReflection(date, existingId, messages: ReflectionMessage[]) {
-      if (existingId) {
-        const { data, error } = await supabase
-          .from("ai_reflections")
-          .update({ messages })
-          .eq("id", existingId)
-          .select()
-          .single();
-        if (error) {
-          console.error("AI振り返りの更新に失敗しました:", error);
-          return null;
-        }
-        return data;
-      }
-      const { data, error } = await supabase
-        .from("ai_reflections")
-        .insert({ user_id: userId, date, messages })
-        .select()
-        .single();
-      if (error) {
-        console.error("AI振り返りの保存に失敗しました:", error);
-        return null;
-      }
-      return data;
-    },
-
     // ---------------- Realtime購読（マルチデバイス同期） ----------------
     subscribeToChanges(onChange) {
       const channel = supabase
@@ -272,11 +230,6 @@ export function createSupabaseStorageAdapter(userId: string): StorageAdapter {
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "weekly_todos", filter: `user_id=eq.${userId}` },
-          onChange
-        )
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "ai_reflections", filter: `user_id=eq.${userId}` },
           onChange
         )
         .subscribe();

@@ -10,11 +10,10 @@ export type SyncResult = {
   tasks: number;
   actuals: number;
   weeklyTodos: number;
-  reflections: number;
 };
 
 export function syncResultTotal(result: SyncResult): number {
-  return result.tasks + result.actuals + result.weeklyTodos + result.reflections;
+  return result.tasks + result.actuals + result.weeklyTodos;
 }
 
 /**
@@ -31,7 +30,7 @@ export function syncResultTotal(result: SyncResult): number {
 export async function syncLocalDataToCloud(userId: string): Promise<SyncResult> {
   const local = getAllLocalData();
   const supabase = createClient();
-  const result: SyncResult = { tasks: 0, actuals: 0, weeklyTodos: 0, reflections: 0 };
+  const result: SyncResult = { tasks: 0, actuals: 0, weeklyTodos: 0 };
 
   if (local.tasks.length > 0) {
     const rows = local.tasks.map((t) => ({ ...t, user_id: userId }));
@@ -53,13 +52,6 @@ export async function syncLocalDataToCloud(userId: string): Promise<SyncResult> 
     const { error } = await supabase.from("weekly_todos").upsert(rows, { onConflict: "id" });
     if (error) console.error("今週のToDoの同期に失敗しました:", error);
     else result.weeklyTodos = rows.length;
-  }
-
-  if (local.reflections.length > 0) {
-    const rows = local.reflections.map((r) => ({ ...r, user_id: userId }));
-    const { error } = await supabase.from("ai_reflections").upsert(rows, { onConflict: "id" });
-    if (error) console.error("AI振り返りの同期に失敗しました:", error);
-    else result.reflections = rows.length;
   }
 
   // ゲスト中に編集したカテゴリ・プリセットは、クラウド側に設定がまだ無いときだけ引き継ぐ（クラウドを優先）
@@ -85,8 +77,7 @@ export async function syncLocalDataToCloud(userId: string): Promise<SyncResult> 
 
   // すべて成功した場合のみローカルを空にする（クラウドを正として一本化）。
   // 一部失敗していたらローカルは残す＝次回ログイン時に再試行される（upsertなので安全）。
-  const totalLocal =
-    local.tasks.length + local.actuals.length + local.weeklyTodos.length + local.reflections.length;
+  const totalLocal = local.tasks.length + local.actuals.length + local.weeklyTodos.length;
   if (syncResultTotal(result) === totalLocal) {
     clearAllLocalData();
   }

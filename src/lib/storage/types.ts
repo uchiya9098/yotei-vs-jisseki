@@ -1,5 +1,5 @@
 import type { UserSettings } from "@/lib/categories";
-import type { ActualLog, AiReflection, ReflectionMessage, Task, WeeklyTodo } from "@/types/database";
+import type { ActualLog, Task, WeeklyTodo } from "@/types/database";
 
 // 新規作成時に呼び出し側が渡す入力（id/user_id/created_at等はアダプター側で付与する）
 export type NewTaskInput = {
@@ -69,14 +69,6 @@ export interface StorageAdapter {
   createWeeklyTodo(input: NewWeeklyTodoInput): Promise<WeeklyTodo | null>;
   updateWeeklyTodo(id: string, patch: Partial<WeeklyTodo>): Promise<boolean>;
   deleteWeeklyTodo(id: string): Promise<boolean>;
-
-  // AIコーチングの振り返り（ai_reflections、日付につき1件）
-  getReflection(date: string): Promise<AiReflection | null>;
-  saveReflection(
-    date: string,
-    existingId: string | null,
-    messages: ReflectionMessage[]
-  ): Promise<AiReflection | null>;
 
   // 変更検知。クラウドはSupabase Realtime、ローカルは同一ブラウザの別タブでの変更を検知する。
   // 戻り値の関数を呼ぶと購読解除される。

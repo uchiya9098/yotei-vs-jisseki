@@ -5,11 +5,10 @@ import { collapseOut } from "@/lib/motion";
 import { buildEstimateIndex, getHistorySinceKey } from "@/lib/estimate-reference";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DragDropContext, type DropResult } from "@hello-pangea/dnd";
-import type { ActualLog, AiReflection, ReflectionMessage, Task, TaskDiff, WeeklyTodo } from "@/types/database";
+import type { ActualLog, Task, TaskDiff, WeeklyTodo } from "@/types/database";
 import {
   buildTaskDiffs,
   computeMinutesFromRange,
-  formatMinutes,
   getCurrentWeekStartKey,
   toDateKey
 } from "@/lib/utils";
@@ -35,7 +34,6 @@ import Header from "@/components/Header";
 import TaskList from "@/components/TaskList";
 import ActualTimeline from "@/components/ActualTimeline";
 import DiffSummary from "@/components/DiffSummary";
-import AiCoachChat from "@/components/AiCoachChat";
 import WeeklyTodoDrawer from "@/components/WeeklyTodoDrawer";
 import { Cloud, X } from "lucide-react";
 
@@ -56,13 +54,10 @@ export default function Dashboard({ userId, userAvatar, userName }: Props) {
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [actuals, setActuals] = useState<ActualLog[]>([]);
-  const [reflection, setReflection] = useState<AiReflection | null>(null);
   const [weeklyTodos, setWeeklyTodos] = useState<WeeklyTodo[]>([]);
   const [isSynced, setIsSynced] = useState(false);
-  const [aiLoading, setAiLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [autoEditActualId, setAutoEditActualId] = useState<string | null>(null);
-  const [aiError, setAiError] = useState<{ message: string; hint?: string; retry: () => void } | null>(null);
 
   // カテゴリ・よくやる行動の設定（保存が無ければ既定値。編集して保存した内容が優先）
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
@@ -128,14 +123,12 @@ export default function Dashboard({ userId, userAvatar, userName }: Props) {
   const loadData = useCallback(async () => {
     setIsSynced(false);
     loadEstimateHistory(); // 並行して取得（失敗しても予定・実績の表示には影響しない）
-    const [taskData, actualData, reflectionData] = await Promise.all([
+    const [taskData, actualData] = await Promise.all([
       adapter.listTasksByDate(dateKey),
-      adapter.listActualsByDate(dateKey),
-      adapter.getReflection(dateKey)
+      adapter.listActualsByDate(dateKey)
     ]);
     setTasks(taskData);
     setActuals(actualData);
-    setReflection(reflectionData);
     setIsSynced(true);
   }, [adapter, dateKey, loadEstimateHistory]);
 
@@ -613,114 +606,6 @@ export default function Dashboard({ userId, userAvatar, userName }: Props) {
     return m;
   }, [diffs]);
 
-  // --------------------------------------------------------
-  // AIコーチング
-  // --------------------------------------------------------
-  const buildDiffContext = () => {
-    return diffs
-      .filter((d) => d.task || d.actual)
-      .map((d) => {
-        const title = d.task?.title ?? d.actual?.title ?? "(不明)";
-        const diffText = d.diffMinutes !== null ? formatMinutes(d.diffMinutes) : "データ不足";
-        const memos = d.actuals.map((a) => a.memo).filter(Boolean).join(" / ");
-        const state = !d.task ? "" : d.actuals.length === 0 ? "（実績未記録）" : "";
-        return `・${title}${state}: 予定${d.estimatedMinutes ?? "―"}分 / 実績${d.actualMinutes ?? "―"}分${
-          d.actuals.length > 1 ? `（${d.actuals.length}回に分けて実施）` : ""
-        } / 差分${diffText}${memos ? ` / メモ: ${memos}` : ""}`;
-      })
-      .join("\n");
-  };
-
-  const persistReflection = async (messages: ReflectionMessage[]) => {
-    const saved = await adapter.saveReflection(dateKey, reflection?.id ?? null, messages);
-    if (saved) setReflection(saved);
-  };
-
-  type AiErrorInfo = { message: string; hint?: string; retry: () => void };
-
-  /** /api/ai-coach を呼び、成功なら reply、失敗なら人間が読めるエラーを返す */
-  const callCoach = async (
-    payload: Record<string, unknown>
-  ): Promise<{ reply: string } | { message: string; hint?: string }> => {
-    let res: Response;
-    try {
-      res = await fetch("/api/ai-coach", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-    } catch (e) {
-      console.error("[ai-coach] 通信エラー", e);
-      return { message: "通信エラー", hint: "ネットワーク接続を確認して、もう一度お試しください。" };
-    }
-    let json: { reply?: string; error?: string; hint?: string; code?: string } = {};
-    try {
-      json = await res.json();
-    } catch {
-      /* 非JSON応答 */
-    }
-    if (!res.ok || !json.reply) {
-      console.error("[ai-coach] APIエラー", res.status, json);
-      return {
-        message: json.error ?? `サーバーエラー (${res.status})`,
-        hint: json.hint ?? "サーバーログを確認してください。"
-      };
-    }
-    return { reply: json.reply };
-  };
-
-  const startReflection = async () => {
-    setAiError(null);
-    setAiLoading(true);
-    try {
-      const result = await callCoach({ mode: "start", diffContext: buildDiffContext(), history: [] });
-      if ("reply" in result) {
-        await persistReflection([
-          { role: "model", content: result.reply, created_at: new Date().toISOString() }
-        ]);
-      } else {
-        setAiError({ ...result, retry: startReflection });
-      }
-    } finally {
-      setAiLoading(false);
-    }
-  };
-
-  const sendMessage = async (text: string) => {
-    if (!reflection) return;
-    setAiError(null);
-    setAiLoading(true);
-    const userMsg: ReflectionMessage = {
-      role: "user",
-      content: text,
-      created_at: new Date().toISOString()
-    };
-    const historyBefore = reflection.messages;
-    const optimisticMessages = [...historyBefore, userMsg];
-    setReflection({ ...reflection, messages: optimisticMessages });
-
-    try {
-      const result = await callCoach({
-        mode: "reply",
-        diffContext: buildDiffContext(),
-        history: historyBefore,
-        userMessage: text
-      });
-      if ("reply" in result) {
-        await persistReflection([
-          ...optimisticMessages,
-          { role: "model", content: result.reply, created_at: new Date().toISOString() }
-        ]);
-      } else {
-        // 失敗した発言は履歴から外し（保存もしない）、再送できるようにする
-        setReflection((r) => (r ? { ...r, messages: historyBefore } : r));
-        setAiError({ ...result, retry: () => sendMessage(text) });
-      }
-    } finally {
-      setAiLoading(false);
-    }
-  };
-
   return (
     <DragDropContext onDragEnd={handleDragEnd}>
       <div className="min-h-screen bg-paper pb-10">
@@ -774,8 +659,7 @@ export default function Dashboard({ userId, userAvatar, userName }: Props) {
             <span className="flex items-center gap-2">
               <Cloud size={14} />
               ローカルのデータをクラウドに同期しました（予定 {syncResult.tasks}件 / 実績{" "}
-              {syncResult.actuals}件 / 今週のToDo {syncResult.weeklyTodos}件 / 振り返り{" "}
-              {syncResult.reflections}件）
+              {syncResult.actuals}件 / 今週のToDo {syncResult.weeklyTodos}件）
             </span>
             <button
               onClick={() => setSyncResult(null)}
@@ -847,16 +731,6 @@ export default function Dashboard({ userId, userAvatar, userName }: Props) {
 
           <div className="space-y-4">
             <DiffSummary diffs={diffs} categories={categories} />
-            <AiCoachChat
-              messages={reflection?.messages ?? []}
-              summary={reflection?.summary_analysis ?? null}
-              isLoading={aiLoading}
-              error={aiError}
-              onDismissError={() => setAiError(null)}
-              hasDiffData={actuals.length > 0}
-              onStartReflection={startReflection}
-              onSendMessage={sendMessage}
-            />
           </div>
         </main>
 

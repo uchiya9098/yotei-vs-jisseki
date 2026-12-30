@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  COACH_MODEL,
+  GEMINI_MODEL,
   classifyGeminiError,
   getGeminiClient,
   missingKeyBody,
@@ -68,7 +68,7 @@ export async function POST(req: Request) {
 
   try {
     const response = await ai.models.generateContent({
-      model: COACH_MODEL,
+      model: GEMINI_MODEL,
       contents: [{ role: "user", parts: [{ text: `ユーザーの入力:\n"""\n${text}\n"""` }] }],
       config: {
         systemInstruction: buildPrompt(today, nowTime),
@@ -91,7 +91,7 @@ export async function POST(req: Request) {
   } catch (err) {
     const { status, body: errBody } = classifyGeminiError(err);
     console.error("[ai-parse-actual] Gemini呼び出し失敗", {
-      model: COACH_MODEL,
+      model: GEMINI_MODEL,
       status,
       code: errBody.code,
       message: (err as Error)?.message

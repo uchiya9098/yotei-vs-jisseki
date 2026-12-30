@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Loader2, Sparkles } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import type { ActualLog, AiPeriodSummary, PeriodMode, Task } from "@/types/database";
+import type { ActualLog, PeriodMode, Task } from "@/types/database";
 import {
   addDays,
   addMonths,
@@ -40,10 +40,7 @@ export default function SummaryDashboard({ userId }: { userId: string }) {
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [actuals, setActuals] = useState<ActualLog[]>([]);
-  const [reflectionTexts, setReflectionTexts] = useState<string[]>([]);
-  const [savedSummary, setSavedSummary] = useState<AiPeriodSummary | null>(null);
   const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
 
   // 週・月を素早く切り替えたとき、遅れて返った前の期間の結果で上書きしないための通し番号
   const loadIdRef = useRef(0);
@@ -51,52 +48,27 @@ export default function SummaryDashboard({ userId }: { userId: string }) {
   const loadData = useCallback(async () => {
     const loadId = ++loadIdRef.current;
     setLoading(true);
-    const [{ data: taskData }, { data: actualData }, { data: reflectionData }, { data: summaryData }] =
-      await Promise.all([
-        supabase
-          .from("tasks")
-          .select("*")
-          .eq("user_id", userId)
-          .gte("date", rangeStartKey)
-          .lte("date", rangeEndKey),
-        supabase
-          .from("actual_logs")
-          .select("*")
-          .eq("user_id", userId)
-          .gte("date", rangeStartKey)
-          .lte("date", rangeEndKey),
-        supabase
-          .from("ai_reflections")
-          .select("date, messages")
-          .eq("user_id", userId)
-          .gte("date", rangeStartKey)
-          .lte("date", rangeEndKey),
-        supabase
-          .from("ai_period_summaries")
-          .select("*")
-          .eq("user_id", userId)
-          .eq("period_type", mode)
-          .eq("period_start", rangeStartKey)
-          .eq("period_end", rangeEndKey)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle()
-      ]);
+    const [{ data: taskData }, { data: actualData }] = await Promise.all([
+      supabase
+        .from("tasks")
+        .select("*")
+        .eq("user_id", userId)
+        .gte("date", rangeStartKey)
+        .lte("date", rangeEndKey),
+      supabase
+        .from("actual_logs")
+        .select("*")
+        .eq("user_id", userId)
+        .gte("date", rangeStartKey)
+        .lte("date", rangeEndKey)
+    ]);
 
     if (loadId !== loadIdRef.current) return; // より新しい読み込みが始まっている
 
     setTasks(taskData ?? []);
     setActuals(actualData ?? []);
-    setReflectionTexts(
-      (reflectionData ?? []).map(
-        (r: { date: string; messages: { role: string; content: string }[] }) =>
-          `[${r.date}] ` +
-          r.messages.map((m) => `${m.role === "user" ? "ユーザー" : "AI"}: ${m.content}`).join(" / ")
-      )
-    );
-    setSavedSummary(summaryData ?? null);
     setLoading(false);
-  }, [supabase, userId, mode, rangeStartKey, rangeEndKey]);
+  }, [supabase, userId, rangeStartKey, rangeEndKey]);
 
   useEffect(() => {
     loadData();
@@ -152,66 +124,6 @@ export default function SummaryDashboard({ userId }: { userId: string }) {
   const selectMode = (nextMode: PeriodMode) => {
     setMode(nextMode);
     setAnchorDate(new Date());
-  };
-
-  const generateSummary = async () => {
-    setGenerating(true);
-    try {
-      const diffLines = diffs
-        .filter((d) => d.task || d.actual)
-        .map((d) => {
-          const title = d.task?.title ?? d.actual?.title ?? "(不明)";
-          const date = d.task?.date ?? d.actual?.date ?? "";
-          const diffText =
-            d.diffMinutes !== null
-              ? formatMinutes(d.diffMinutes)
-              : d.task && d.actuals.length === 0
-              ? "未記録"
-              : "データ不足";
-          const memos = d.actuals.map((a) => a.memo).filter(Boolean).join(" / ");
-          return `[${date}] ${title}: 差分${diffText}${memos ? ` / メモ: ${memos}` : ""}`;
-        })
-        .join("\n");
-
-      const aggregatedContext = `## 集計サマリー
-- 達成率: ${stats.achievementRate}%
-- 実績合計時間: ${formatMinutes(stats.totalActualMinutes)}
-- 超過合計: +${formatMinutes(stats.totalOver)}
-- 短縮合計: ${formatMinutes(stats.totalUnder)}
-
-## タスク別の差分
-${diffLines || "（データなし）"}
-
-## 日々のAI振り返り対話ログ
-${reflectionTexts.join("\n") || "（振り返り対話なし）"}`;
-
-      const res = await fetch("/api/ai-summary", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          periodLabel: `${mode === "week" ? "週間" : "月間"}（${formatDateRangeLabel(range.start, range.end)}）`,
-          aggregatedContext
-        })
-      });
-      const json = await res.json();
-      const summaryText: string = json.summary ?? "分析結果を生成できませんでした。";
-
-      const { data } = await supabase
-        .from("ai_period_summaries")
-        .insert({
-          user_id: userId,
-          period_type: mode,
-          period_start: rangeStartKey,
-          period_end: rangeEndKey,
-          summary: summaryText
-        })
-        .select()
-        .single();
-
-      if (data) setSavedSummary(data);
-    } finally {
-      setGenerating(false);
-    }
   };
 
   return (
@@ -394,37 +306,6 @@ ${reflectionTexts.join("\n") || "（振り返り対話なし）"}`;
               </div>
             )}
 
-            {/* AI週次・月次サマリー */}
-            <div className="rounded-card border border-line bg-white p-4">
-              <div className="mb-2 flex items-center gap-2">
-                <Sparkles size={16} className="text-plan" />
-                <h2 className="font-display text-sm font-bold text-ink/70">AI分析レポート</h2>
-              </div>
-
-              {savedSummary ? (
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink/80">
-                  {savedSummary.summary}
-                </p>
-              ) : (
-                <p className="text-xs text-ink/40">
-                  この期間のデータをまとめてAIに分析させ、行動傾向と改善アドバイスを生成できます。
-                </p>
-              )}
-
-              <button
-                onClick={generateSummary}
-                disabled={generating || (tasks.length === 0 && actuals.length === 0)}
-                className={cn(
-                  "mt-3 flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition",
-                  generating || (tasks.length === 0 && actuals.length === 0)
-                    ? "cursor-not-allowed bg-ink/20"
-                    : "bg-plan hover:opacity-90"
-                )}
-              >
-                {generating && <Loader2 size={14} className="animate-spin" />}
-                {savedSummary ? "再生成する" : "AI分析を生成"}
-              </button>
-            </div>
           </>
         )}
       </main>

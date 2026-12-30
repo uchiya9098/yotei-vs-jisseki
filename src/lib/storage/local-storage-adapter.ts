@@ -1,6 +1,6 @@
 "use client";
 
-import type { ActualLog, AiReflection, ReflectionMessage, Task, WeeklyTodo } from "@/types/database";
+import type { ActualLog, Task, WeeklyTodo } from "@/types/database";
 import { normalizeActual, normalizeTask } from "@/lib/actual-normalize";
 import { sanitizeSettings, type UserSettings } from "@/lib/categories";
 import type { NewActualInput, NewTaskInput, NewWeeklyTodoInput, StorageAdapter } from "./types";
@@ -11,7 +11,6 @@ export const LOCAL_STORAGE_KEYS = {
   tasks: "yotei_local_tasks",
   actuals: "yotei_local_actuals",
   weeklyTodos: "yotei_local_weekly_todos",
-  reflections: "yotei_local_reflections",
   settings: "yotei_local_settings"
 } as const;
 
@@ -215,35 +214,6 @@ export function createLocalStorageAdapter(): StorageAdapter {
       return true;
     },
 
-    // ---------------- AI振り返り ----------------
-    async getReflection(date) {
-      const reflections = readArray<AiReflection>(LOCAL_STORAGE_KEYS.reflections);
-      return reflections.find((r) => r.date === date) ?? null;
-    },
-    async saveReflection(date, existingId, messages: ReflectionMessage[]) {
-      const reflections = readArray<AiReflection>(LOCAL_STORAGE_KEYS.reflections);
-      if (existingId) {
-        const idx = reflections.findIndex((r) => r.id === existingId);
-        if (idx !== -1) {
-          reflections[idx] = { ...reflections[idx], messages, updated_at: nowIso() };
-          writeArray(LOCAL_STORAGE_KEYS.reflections, reflections);
-          return reflections[idx];
-        }
-      }
-      const reflection: AiReflection = {
-        id: newId(),
-        user_id: GUEST_USER_ID,
-        date,
-        messages,
-        summary_analysis: null,
-        created_at: nowIso(),
-        updated_at: nowIso()
-      };
-      reflections.push(reflection);
-      writeArray(LOCAL_STORAGE_KEYS.reflections, reflections);
-      return reflection;
-    },
-
     // 同じブラウザの別タブで変更があったときだけ検知する（自タブでの変更では発火しない）
     subscribeToChanges(onChange) {
       if (typeof window === "undefined") return () => {};
@@ -278,18 +248,14 @@ export function getAllLocalData() {
   return {
     tasks: readArray<Task>(LOCAL_STORAGE_KEYS.tasks),
     actuals: readArray<ActualLog>(LOCAL_STORAGE_KEYS.actuals),
-    weeklyTodos: readArray<WeeklyTodo>(LOCAL_STORAGE_KEYS.weeklyTodos),
-    reflections: readArray<AiReflection>(LOCAL_STORAGE_KEYS.reflections)
+    weeklyTodos: readArray<WeeklyTodo>(LOCAL_STORAGE_KEYS.weeklyTodos)
   };
 }
 
 export function hasAnyLocalData(): boolean {
   const data = getAllLocalData();
   return (
-    data.tasks.length > 0 ||
-    data.actuals.length > 0 ||
-    data.weeklyTodos.length > 0 ||
-    data.reflections.length > 0
+    data.tasks.length > 0 || data.actuals.length > 0 || data.weeklyTodos.length > 0
   );
 }
 
@@ -297,5 +263,4 @@ export function clearAllLocalData() {
   writeArray(LOCAL_STORAGE_KEYS.tasks, []);
   writeArray(LOCAL_STORAGE_KEYS.actuals, []);
   writeArray(LOCAL_STORAGE_KEYS.weeklyTodos, []);
-  writeArray(LOCAL_STORAGE_KEYS.reflections, []);
 }

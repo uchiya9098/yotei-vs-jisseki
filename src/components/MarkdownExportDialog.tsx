@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Copy, Download, FileDown, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import type { ActualLog, ReflectionMessage, Task } from "@/types/database";
+import type { ActualLog, Task } from "@/types/database";
 import {
   addDays,
   buildTaskDiffs,
@@ -48,7 +48,7 @@ export default function MarkdownExportDialog({ userId }: { userId: string }) {
     setError(null);
 
     const supabase = createClient();
-    const [{ data: taskData }, { data: actualData }, { data: reflectionData }] = await Promise.all([
+    const [{ data: taskData }, { data: actualData }] = await Promise.all([
       supabase
         .from("tasks")
         .select("*")
@@ -60,21 +60,11 @@ export default function MarkdownExportDialog({ userId }: { userId: string }) {
         .select("*")
         .eq("user_id", userId)
         .gte("date", startDate)
-        .lte("date", endDate),
-      supabase
-        .from("ai_reflections")
-        .select("date, messages")
-        .eq("user_id", userId)
-        .gte("date", startDate)
         .lte("date", endDate)
     ]);
 
     const tasks: Task[] = taskData ?? [];
     const actuals: ActualLog[] = actualData ?? [];
-    const reflectionsByDate = new Map<string, ReflectionMessage[]>();
-    for (const r of (reflectionData ?? []) as { date: string; messages: ReflectionMessage[] }[]) {
-      reflectionsByDate.set(r.date, r.messages ?? []);
-    }
 
     const dateKeys = getDateKeysInRange(startDate, endDate);
 
@@ -141,18 +131,6 @@ export default function MarkdownExportDialog({ userId }: { userId: string }) {
       }
       lines.push("");
 
-      // --- AIコーチング・振り返り ---
-      lines.push("### 当日のAIコーチング・振り返り");
-      const messages = reflectionsByDate.get(dateKey) ?? [];
-      if (messages.length === 0) {
-        lines.push("記録なし");
-      } else {
-        for (const m of messages) {
-          const speaker = m.role === "user" ? "ユーザー" : "AI";
-          lines.push(`- **${speaker}**: ${sanitizeForTable(m.content)}`);
-        }
-      }
-      lines.push("");
     }
 
     return lines.join("\n").trim() + "\n";
@@ -222,7 +200,7 @@ export default function MarkdownExportDialog({ userId }: { userId: string }) {
             </div>
 
             <p className="mb-4 text-xs text-ink/50">
-              指定した期間（最大{MAX_RANGE_DAYS}日間）の予定・実績・AI振り返りをMarkdownにまとめます。NotebookLMなど外部AIツールへの取り込みにご利用ください。
+              指定した期間（最大{MAX_RANGE_DAYS}日間）の予定・実績をMarkdownにまとめます。NotebookLMなど外部AIツールへの取り込みにご利用ください。
             </p>
 
             <div className="mb-2 grid grid-cols-2 gap-2">
