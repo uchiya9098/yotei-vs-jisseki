@@ -7,14 +7,13 @@ import {
   DEFAULT_SETTINGS,
   OTHER_CATEGORY_ID,
   newCategoryId,
-  newPresetId,
   sanitizeSettings,
   type UserSettings
 } from "@/lib/categories";
 
 const inputCls = "rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-plan";
 
-/** カテゴリ名・キーワード・プリセット（よくやる行動）を自分で作成・編集・削除する */
+/** カテゴリ名・キーワードを自分で作成・編集・削除する。プリセットはUIでは扱わないが、保存データ（MCP互換）はそのまま保持する。 */
 export default function CategorySettingsDialog({
   open,
   settings,
@@ -27,7 +26,6 @@ export default function CategorySettingsDialog({
   onSave: (s: UserSettings) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState<UserSettings>(settings);
-  const [newPreset, setNewPreset] = useState({ title: "", categoryId: settings.categories[0]?.id ?? OTHER_CATEGORY_ID });
   const [saving, setSaving] = useState(false);
   const [resetCount, setResetCount] = useState(0); // 「初期設定に戻す」でキーワード欄を作り直すため
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +33,6 @@ export default function CategorySettingsDialog({
   useEffect(() => {
     if (open) {
       setDraft(settings);
-      setNewPreset({ title: "", categoryId: settings.categories[0]?.id ?? OTHER_CATEGORY_ID });
       setError(null);
     }
     // 開いたときだけ現在の設定から編集用の下書きを作る
@@ -47,9 +44,9 @@ export default function CategorySettingsDialog({
 
   const removeCat = (id: string) =>
     setDraft((d) => ({
-      categories: d.categories.filter((c) => c.id !== id),
-      // そのカテゴリのプリセットは「その他」へ移す（プリセットは消さない）
-      presets: d.presets.map((p) => (p.categoryId === id ? { ...p, categoryId: OTHER_CATEGORY_ID } : p))
+      ...d,
+      categories: d.categories.filter((c) => c.id !== id)
+      // presets は保存時に sanitizeSettings が「その他」へ寄せる（データは消さない）
     }));
 
   const save = async () => {
@@ -66,7 +63,7 @@ export default function CategorySettingsDialog({
   };
 
   return (
-    <EditSheet open={open} title="カテゴリ・よくやる行動の設定" onClose={onClose}>
+    <EditSheet open={open} title="カテゴリ設定" onClose={onClose}>
       <div className="space-y-5">
         <section>
           <h3 className="mb-1 text-xs font-bold text-ink/60">カテゴリ</h3>
@@ -119,75 +116,13 @@ export default function CategorySettingsDialog({
           </button>
         </section>
 
-        <section>
-          <h3 className="mb-2 text-xs font-bold text-ink/60">よくやる行動（プリセット）</h3>
-          <ul className="space-y-1.5">
-            {draft.presets.map((p) => (
-              <li key={p.id} className="flex items-center gap-1.5">
-                <input
-                  value={p.title}
-                  maxLength={50}
-                  aria-label="プリセット名"
-                  onChange={(e) =>
-                    setDraft((d) => ({ ...d, presets: d.presets.map((x) => (x.id === p.id ? { ...x, title: e.target.value } : x)) }))
-                  }
-                  className={`${inputCls} min-w-0 flex-1`}
-                />
-                <select
-                  value={p.categoryId}
-                  aria-label="カテゴリ"
-                  onChange={(e) =>
-                    setDraft((d) => ({ ...d, presets: d.presets.map((x) => (x.id === p.id ? { ...x, categoryId: e.target.value } : x)) }))
-                  }
-                  className={`${inputCls} max-w-[8rem] truncate text-xs`}
-                >
-                  {draft.categories.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-                <button type="button" onClick={() => setDraft((d) => ({ ...d, presets: d.presets.filter((x) => x.id !== p.id) }))} aria-label={`${p.title}を削除`} className="rounded-full p-1.5 text-ink/30 hover:text-over">
-                  <Trash2 size={14} />
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-2 flex items-center gap-1.5">
-            <input
-              value={newPreset.title}
-              placeholder="新しいプリセット名"
-              onChange={(e) => setNewPreset((n) => ({ ...n, title: e.target.value }))}
-              className={`${inputCls} min-w-0 flex-1`}
-            />
-            <select
-              value={newPreset.categoryId}
-              aria-label="カテゴリ"
-              onChange={(e) => setNewPreset((n) => ({ ...n, categoryId: e.target.value }))}
-              className={`${inputCls} max-w-[8rem] truncate text-xs`}
-            >
-              {draft.categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-            <button
-              type="button"
-              disabled={!newPreset.title.trim()}
-              onClick={() => {
-                setDraft((d) => ({ ...d, presets: [...d.presets, { id: newPresetId(), title: newPreset.title.trim(), categoryId: newPreset.categoryId }] }));
-                setNewPreset((n) => ({ ...n, title: "" }));
-              }}
-              className="rounded-full bg-plan px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
-            >
-              追加
-            </button>
-          </div>
-        </section>
 
         {error && <p role="alert" className="text-xs text-over">{error}</p>}
         <div className="flex items-center justify-between gap-2 pt-1">
           <button
             type="button"
             onClick={() => {
-              if (window.confirm("カテゴリとプリセットを初期の内容に戻します（保存するまで確定しません）。よろしいですか？")) { setDraft(DEFAULT_SETTINGS); setResetCount((n) => n + 1); }
+              if (window.confirm("カテゴリを初期の内容に戻します（保存するまで確定しません）。よろしいですか？")) { setDraft((d) => ({ ...d, categories: DEFAULT_SETTINGS.categories })); setResetCount((n) => n + 1); }
             }}
             className="text-[11px] text-ink/40 underline"
           >

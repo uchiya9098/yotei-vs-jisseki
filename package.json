@@ -9,7 +9,6 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@google/genai": "^0.7.0",
     "@hello-pangea/dnd": "^17.0.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@radix-ui/react-popover": "^1.1.1",

@@ -1,6 +1,5 @@
 "use client";
 
-import type { ActualCandidate } from "@/lib/parse-actual";
 import { collapseOut } from "@/lib/motion";
 import { buildEstimateIndex, getHistorySinceKey } from "@/lib/estimate-reference";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -15,10 +14,8 @@ import {
 import {
   DEFAULT_SETTINGS,
   classifyTitle,
-  type PresetDef,
   type UserSettings
 } from "@/lib/categories";
-import PresetPicker from "@/components/PresetPicker";
 import CategorySettingsDialog from "@/components/CategorySettingsDialog";
 import BulkImportDialog, { type BulkMode, type BulkRow } from "@/components/BulkImportDialog";
 import IllustrationStatsDialog from "@/components/IllustrationStatsDialog";
@@ -217,26 +214,6 @@ export default function Dashboard({ userId, userAvatar, userName }: Props) {
     if (task) loadData();
   };
 
-  // よくやる行動を予定に追加（時間は未入力。カテゴリはプリセットのもの）
-  const addPresetPlan = async (p: PresetDef) => {
-    await addTask(p.title, null, null, null, p.categoryId);
-  };
-  // よくやる行動を実績に追加。時間は未入力のまま、すぐ入力できるよう編集状態で開く（計測の「開始」も押せる）
-  const addPresetActual = async (p: PresetDef) => {
-    const actual = await adapter.createActual({
-      date: dateKey,
-      task_id: null,
-      title: p.title,
-      start_time: null,
-      end_time: null,
-      actual_minutes: null,
-      sort_order: actuals.length,
-      category: p.categoryId
-    });
-    if (actual) loadData();
-    else setActionError("実績の追加に失敗しました。時間をおいてもう一度お試しください。");
-  };
-
   // テキスト一括登録。予定は未確認の概念が無いのでそのまま、実績は時間が揃っている行だけ確認済み（本人が確認画面で見た時間）
   const registerBulk = async (mode: BulkMode, rows: BulkRow[]): Promise<boolean> => {
     let allOk = true;
@@ -390,35 +367,6 @@ export default function Dashboard({ userId, userAvatar, userName }: Props) {
     else setActionError("実績の追加に失敗しました。時間をおいてもう一度お試しください。");
   };
 
-  /** AI一言入力の候補を一括登録。候補ごとに日付が違ってもよい。全件成功で true */
-  const addActualsBulk = async (items: ActualCandidate[]): Promise<boolean> => {
-    let allOk = true;
-    const countByDate: Record<string, number> = {};
-    for (const it of items) {
-      const start = it.start_time || null;
-      const end = it.end_time || null;
-      const baseOrder = it.date === dateKey ? actuals.length : 0;
-      const offset = countByDate[it.date] ?? 0;
-      countByDate[it.date] = offset + 1;
-      const created = await adapter.createActual({
-        date: it.date,
-        // 紐づけは表示中の日の予定に限る（別日付の候補には予定を紐づけない）
-        task_id: it.date === dateKey && it.task_id && tasks.some((t) => t.id === it.task_id) ? it.task_id : null,
-        title: it.title,
-        start_time: start,
-        end_time: end,
-        actual_minutes: computeMinutesFromRange(start, end) ?? it.duration_minutes,
-        // 候補カードで本人が内容を確認して登録した時間は確認済み
-        time_confirmed: (computeMinutesFromRange(start, end) ?? it.duration_minutes) !== null,
-        sort_order: baseOrder + offset,
-        category: autoCategory(it.title)
-      });
-      if (!created) allOk = false;
-    }
-    loadData();
-    return allOk;
-  };
-
   const updateActual = async (id: string, patch: Partial<ActualLog>) => {
     const current = actuals.find((a) => a.id === id);
     if (!current) return;
@@ -433,7 +381,7 @@ export default function Dashboard({ userId, userAvatar, userName }: Props) {
     }
 
     // 時間（開始・終了）が変わるときだけ所要分を再計算する。
-    // メモや予定の付け替えでは actual_minutes を触らない（AI一言入力の「所要時間のみ」実績を消さないため）
+    // メモや予定の付け替えでは actual_minutes を触らない（所要時間のみの実績を消さないため）
     const timeChanged = patch.start_time !== undefined || patch.end_time !== undefined;
     const fullPatch: Partial<ActualLog> = { ...patch };
     if (timeChanged) {
@@ -675,12 +623,6 @@ export default function Dashboard({ userId, userAvatar, userName }: Props) {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 pt-4">
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="入力">
             <span className="text-[11px] font-semibold text-ink/40">入力</span>
-            <PresetPicker
-              settings={settings}
-              onAddPlan={addPresetPlan}
-              onAddActual={addPresetActual}
-              onEdit={() => setSettingsOpen(true)}
-            />
             <BulkImportDialog categories={categories} currentDate={dateKey} tasks={tasks} onRegister={registerBulk} />
           </div>
           <div
@@ -721,7 +663,6 @@ export default function Dashboard({ userId, userAvatar, userName }: Props) {
               currentDate={dateKey}
               categories={categories}
               onAdd={addActual}
-              onAddBulk={addActualsBulk}
               onUpdate={updateActual}
               onDelete={deleteActual}
               autoEditId={autoEditActualId}

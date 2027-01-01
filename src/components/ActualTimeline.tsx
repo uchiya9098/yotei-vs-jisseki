@@ -9,8 +9,6 @@ import DebouncedTextInput from "@/components/ui/debounced-text-input";
 import { VARIANCE_REASONS, normalizeVarianceReasons, toggleVarianceReason, type VarianceReasonKey } from "@/lib/variance-reasons";
 import Collapse from "@/components/ui/collapse";
 import EditSheet from "@/components/ui/edit-sheet";
-import AiQuickActualDialog from "@/components/AiQuickActualDialog";
-import type { ActualCandidate } from "@/lib/parse-actual";
 import DurationChips from "@/components/DurationChips";
 import { applyDuration, nowHHmm } from "@/lib/time-helpers";
 import { Play, Square } from "lucide-react";
@@ -22,7 +20,6 @@ type Props = {
   currentDate: string;
   categories: CategoryDef[];
   onAdd: (title: string, startTime: string | null, endTime: string | null, taskId: string | null, durationMinutes?: number | null) => void;
-  onAddBulk: (items: ActualCandidate[]) => Promise<boolean>;
   onUpdate: (id: string, patch: Partial<ActualLog>) => void;
   onDelete: (id: string) => void;
   autoEditId?: string | null; // 作成直後にそのまま時間入力へ進めるよう、編集状態で開く実績ID
@@ -134,7 +131,6 @@ export default function ActualTimeline({
   currentDate,
   categories,
   onAdd,
-  onAddBulk,
   onUpdate,
   onDelete,
   autoEditId,
@@ -232,7 +228,6 @@ export default function ActualTimeline({
             <span className="text-[11px] font-semibold text-ink/40">{actuals.length}件</span>
           )}
         </h2>
-        <AiQuickActualDialog onRegister={onAddBulk} tasks={tasks} currentDate={currentDate} />
       </div>
 
       <form onSubmit={handleSubmit} className="mb-4 space-y-2">
