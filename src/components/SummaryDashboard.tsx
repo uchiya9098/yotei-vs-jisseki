@@ -23,6 +23,7 @@ import { Calendar } from "@/components/ui/calendar";
 import MarkdownExportDialog from "@/components/MarkdownExportDialog";
 import WeeklyInsights from "@/components/WeeklyInsights";
 import CategoryBreakdown from "@/components/CategoryBreakdown";
+import IllustrationStatsSection from "@/components/IllustrationStatsSection";
 import { computeWeeklyInsights } from "@/lib/weekly-insights";
 import {
   DEFAULT_CATEGORIES,
@@ -82,6 +83,21 @@ export default function SummaryDashboard({ userId }: { userId: string }) {
   }, [supabase, userId, rangeStartKey, rangeEndKey]);
 
   useEffect(() => { loadData(); }, [loadData]);
+
+  // イラスト集計の累計・直近8週・前期間比較用に、全期間の実績を一度だけ読む
+  const [historyActuals, setHistoryActuals] = useState<ActualLog[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const { data } = await supabase
+        .from("actual_logs")
+        .select("*")
+        .eq("user_id", userId)
+        .order("date", { ascending: true });
+      if (alive) setHistoryActuals(data ?? []);
+    })();
+    return () => { alive = false; };
+  }, [supabase, userId]);
 
   // 検索：タイトル部分一致（全期間、新しい順、最大200件）。カテゴリ絞り込みは表示時に行う。
   const runSearch = useCallback(async (q: string) => {
@@ -291,6 +307,17 @@ export default function SummaryDashboard({ userId }: { userId: string }) {
               actuals={actuals}
               categories={categories}
               title={mode === "week" ? "今週のカテゴリ別 時間配分" : "今月のカテゴリ別 時間配分"}
+            />
+
+            {/* イラスト集計：週20時間目標との差をカテゴリ配分のすぐ下に常時表示 */}
+            <IllustrationStatsSection
+              actuals={actuals}
+              historyActuals={historyActuals}
+              categories={categories}
+              mode={mode}
+              rangeStartKey={rangeStartKey}
+              rangeEndKey={rangeEndKey}
+              isCurrentPeriod={isCurrentPeriod}
             />
 
             <div className="grid grid-cols-3 gap-2">

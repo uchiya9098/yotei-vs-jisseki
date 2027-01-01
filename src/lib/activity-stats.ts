@@ -105,6 +105,51 @@ export function computeIllustrationStats(
   };
 }
 
+export type IllustrationPeriodStats = {
+  minutes: number;
+  sessions: number;
+  topTitles: { title: string; minutes: number; count: number }[];
+  excludedUnconfirmed: number;
+};
+
+/** 指定期間 [from, toExclusive) のイラスト集計。週次サマリーの表示期間に合わせて使う */
+export function computeIllustrationPeriodStats(
+  actuals: ActualLog[],
+  categories: CategoryDef[],
+  from: string,
+  toExclusive: string
+): IllustrationPeriodStats {
+  const { counted } = pickCountable(actuals, categories);
+  const items = counted.filter(
+    (c) => isIllustration(c, categories) && c.actual.date >= from && c.actual.date < toExclusive
+  );
+
+  let excludedUnconfirmed = 0;
+  for (const a of actuals) {
+    if (a.date < from || a.date >= toExclusive) continue;
+    const m = getActualMinutes(a);
+    if (m === null || m <= 0 || a.time_confirmed === true) continue;
+    const cid = resolveCategoryId(a.category, a.title, categories);
+    if (isIllustration({ actual: a, minutes: m, categoryId: cid }, categories)) excludedUnconfirmed++;
+  }
+
+  const byTitle = new Map<string, { title: string; minutes: number; count: number }>();
+  for (const i of items) {
+    const key = normalizeActivityTitle(i.actual.title);
+    const cur = byTitle.get(key) ?? { title: key, minutes: 0, count: 0 };
+    cur.minutes += i.minutes;
+    cur.count += 1;
+    byTitle.set(key, cur);
+  }
+
+  return {
+    minutes: items.reduce((s, i) => s + i.minutes, 0),
+    sessions: items.length,
+    topTitles: [...byTitle.values()].sort((a, b) => b.minutes - a.minutes).slice(0, 5),
+    excludedUnconfirmed
+  };
+}
+
 export type TitleStat = {
   title: string;
   categoryId: string;

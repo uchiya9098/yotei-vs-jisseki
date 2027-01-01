@@ -18,7 +18,6 @@ import {
 } from "@/lib/categories";
 import CategorySettingsDialog from "@/components/CategorySettingsDialog";
 import BulkImportDialog, { type BulkMode, type BulkRow } from "@/components/BulkImportDialog";
-import IllustrationStatsDialog from "@/components/IllustrationStatsDialog";
 import AiExportDialog from "@/components/AiExportDialog";
 import { useStorageAdapter } from "@/lib/storage/use-storage-adapter";
 import {
@@ -631,7 +630,6 @@ export default function Dashboard({ userId, userAvatar, userName }: Props) {
             aria-label="振り返り・設定"
           >
             <span className="mr-1 text-[11px] font-semibold text-ink/40">振り返り・設定</span>
-            <IllustrationStatsDialog categories={categories} loadHistory={loadHistory} />
             <AiExportDialog categories={categories} loadHistory={loadHistory} />
             <button type="button" onClick={() => setSettingsOpen(true)} className="btn-tool-ghost">
               カテゴリ設定
